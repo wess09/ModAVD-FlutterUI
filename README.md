@@ -496,6 +496,11 @@ pwsh -NoProfile -File build.ps1 -Out <目录> -Go <go1.26.5 的 go.exe>
 - 第三方依赖只有 go-toml（`github.com/pelletier/go-toml/v2`，MIT），版本和哈希钉在 `go.mod`、`go.sum`。`build.ps1` 先 `go mod download`（模块缓存里已经有就不联网），再用 `GOPROXY=off` 编。
 - `.gitattributes` 让仓库里的文本文件一律 LF（图标等二进制文件除外）：`go:embed` 嵌的是工作区里的字节，换成 CRLF 编出来的 exe 就不一样了。
 
+
+### 跨平台 CI 测试包
+
+[Portable CLI 工作流](.github/workflows/portable-cli.yml)为 Linux x64 和 Apple Silicon macOS 产出 `ModAVD-CLI-*.tar.gz` 与 SHA-256 校验文件，并在对应系统解包运行 `tools/modavd version --json`。测试包仅含 Go 命令行和 MCP 服务，不含 FlutterUI、模拟器、SDK 或系统镜像，不是正式发布包。FreeBSD x64 只做交叉编译检查，不上传包，也不代表可运行模拟器。FlutterUI 桌面包仍仅由 Windows 工作流构建。
+
 ## 测试
 
 ```powershell

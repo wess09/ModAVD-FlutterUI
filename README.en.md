@@ -493,6 +493,11 @@ pwsh -NoProfile -File build.ps1 -Out <dir> -Go <go.exe of go1.26.5>
 - Its only third-party dependency is go-toml (`github.com/pelletier/go-toml/v2`, MIT), pinned by version and hash in `go.mod` and `go.sum`. `build.ps1` runs `go mod download` first (no network when the module cache has it), then builds with `GOPROXY=off`.
 - `.gitattributes` makes all text files in the repository LF (binary files such as icons excepted): `go:embed` embeds the bytes in the working tree, and an exe built from CRLF files would differ.
 
+
+### Portable CI test packages
+
+The [Portable CLI workflow](.github/workflows/portable-cli.yml) produces `ModAVD-CLI-*.tar.gz` and a SHA-256 checksum for Linux x64 and Apple Silicon macOS. It extracts the archive and runs `tools/modavd version --json` on each native runner. These CI-only artifacts contain the Go CLI and MCP server, not FlutterUI, the emulator, an SDK, or a system image. FreeBSD x64 is cross-compiled as a check only, with no artifact or runtime support claim. The Windows workflow still builds the only FlutterUI desktop package.
+
 ## Testing
 
 ```powershell

@@ -1,0 +1,95 @@
+name: ModAVD portable CLI packages
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main, flutterui-integration]
+    paths:
+      - '.github/workflows/portable-cli.yml'
+      - 'scripts/package-portable-cli.sh'
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'LICENSE'
+      - 'NOTICE'
+  push:
+    branches: [main, flutterui-integration, ci/portable-cli]
+    paths:
+      - '.github/workflows/portable-cli.yml'
+      - 'scripts/package-portable-cli.sh'
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - 'LICENSE'
+      - 'NOTICE'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-cli-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  package:
+    name: CLI archive (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: linux-x64
+          - runner: macos-15
+            target: macos-arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: go
+        name: Read pinned Go toolchain
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^toolchain[[:space:]]+go([0-9.]+)$/\1/p' go.mod)
+          test -n "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache: false
+      - name: Build, extract and smoke-test the CLI archive
+        shell: bash
+        run: bash scripts/package-portable-cli.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ModAVD-CLI-${{ matrix.target }}
+          path: out/portable-cli/
+          if-no-files-found: error
+          retention-days: 7
+
+  freebsd-compile:
+    name: FreeBSD x64 (compile only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: go
+        name: Read pinned Go toolchain
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^toolchain[[:space:]]+go([0-9.]+)$/\1/p' go.mod)
+          test -n "$version"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache: false
+      - name: Compile the CLI, without a runtime or artifact claim
+        env:
+          GOOS: freebsd
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+          GOTOOLCHAIN: local
+        run: go build -trimpath -buildvcs=false -o "$RUNNER_TEMP/modavd-freebsd-cross-check" .
